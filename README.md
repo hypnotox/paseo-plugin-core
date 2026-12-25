@@ -85,6 +85,12 @@ Consumers can extend `paseo-plugin-core/config/tsconfig.json` and `paseo-plugin-
 
 For local integration tests, install a tarball from `npm pack` in a disposable copy of each plugin. A symlink can resolve core's development SDK instead of the consumer's version. Check a fresh Git install with Paseo's compiler before updating the consumer pin.
 
+## Publishing a plugin
+
+Each plugin can call [plugin-release.yml](.github/workflows/plugin-release.yml) from its own CI workflow. Add a job that depends on the plugin's checks, names the release workflow by full commit SHA and grants only that job `contents: write`. Pin release automation independently of the bundled library.
+
+Push an annotated `vX.Y.Z` tag on the plugin's release commit. The workflow checks the tag against the plugin version in `package.json` and both root version fields in `package-lock.json`. It publishes the tag message as the GitHub release notes. The plugin's own checks remain responsible for any harness-specific version files.
+
 ## License
 
 [AGPL-3.0-only](LICENSE). See [NOTICE](NOTICE).
