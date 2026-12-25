@@ -1,4 +1,5 @@
 import { handoffMetadata, PREDECESSOR_KEY, predecessorOf } from "paseo-plugin-core";
+import { readAwfVersion } from "paseo-plugin-core/awf";
 import { insertedContext } from "paseo-plugin-core/context";
 
 const carried = { [PREDECESSOR_KEY]: null, codexAccount: "2", flags: [true] };
@@ -17,3 +18,4 @@ mixed satisfies Record<string, number | string>;
 mixed satisfies Record<string, number>;
 
 insertedContext("paseo-peers", "hello") satisfies string;
+readAwfVersion satisfies (root: string) => Promise<string | null>;

@@ -16,6 +16,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./awf": {
+      "types": "./dist/awf.d.ts",
+      "default": "./dist/awf.js"
+    },
     "./agents": {
       "types": "./dist/agents.d.ts",
       "default": "./dist/agents.js"

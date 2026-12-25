@@ -31,6 +31,7 @@ The root and `/context` work in shared code. Keep the server SDK out of those en
 | `paseo-plugin-core/sdk` | Server types derived from the plugin's own `@getpaseo/plugin` and `appendSessionTools` for interactive opens |
 | `paseo-plugin-core/permissions` | `ownToolApproval` for structured Paseo MCP requests and native omp questions. Choose `compatibleToolApproval` only for plugins that also support legacy provider prompts. Both take the plugin's own tool names. |
 | `paseo-plugin-core/agents` | `parentOf`, `PARENT_LABEL` and an `AgentFeed` per plugin, including background agents |
+| `paseo-plugin-core/awf` | Server-side `readAwfVersion(root)` reads the exact project's `.awf/VERSION` renderer record without running repository code. It returns `null` for a missing record and rejects unreadable or malformed records. |
 | `paseo-plugin-core/harness` | Node hook stdin and atomic file replacement |
 | `paseo-plugin-core/codex` | Codex user hook registration and trust via the app-server. The plugin supplies its events, script identity and command matcher. |
 | `paseo-plugin-core/bundle` | Committed hook bundles and freshness checks using the caller's esbuild version |
