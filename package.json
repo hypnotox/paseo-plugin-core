@@ -1,0 +1,40 @@
+{
+  "name": "paseo-plugin-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared contracts and utilities for Paseo plugins.",
+  "license": "AGPL-3.0-only",
+  "author": "Josua Müller <hypnotox@pm.me>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hypnotox/paseo-plugin-core.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "tsconfig.json",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "format": "biome check --linter-enabled=false --write",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc --ignoreConfig --strict --module nodenext --target es2022 --noEmit tests/consumer.ts",
+    "check": "biome check --error-on-warnings && npm test && npm run typecheck"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "typescript": "6.0.3"
+  }
+}
