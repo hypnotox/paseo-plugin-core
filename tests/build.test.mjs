@@ -23,3 +23,15 @@ test("the JavaScript and declarations shipped to Git consumers match the TypeScr
     assert.equal(readFileSync(join("dist", file), "utf8"), readFileSync(join(output, file), "utf8"), `Run npm run build to update ${file}`);
   }
 });
+
+test("Paseo shared entry points keep server modules out of JavaScript and type declarations", async () => {
+  const { build } = await import("esbuild");
+  for (const module of ["paseo-plugin-core", "paseo-plugin-core/context"]) {
+    const file = fileURLToPath(import.meta.resolve(module));
+    // Paseo also checks type-only imports when it follows shared code.
+    for (const entry of [file, file.replace(/\.js$/, ".d.ts")]) {
+      assert.doesNotMatch(readFileSync(entry, "utf8"), /["'](?:node:|@getpaseo\/plugin\/server)/);
+    }
+    await build({ entryPoints: [file], platform: "browser", bundle: true, write: false });
+  }
+});

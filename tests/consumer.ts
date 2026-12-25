@@ -1,4 +1,5 @@
 import { handoffMetadata, PREDECESSOR_KEY, predecessorOf } from "paseo-plugin-core";
+import { insertedContext } from "paseo-plugin-core/context";
 
 const carried = { [PREDECESSOR_KEY]: null, codexAccount: "2", flags: [true] };
 const metadata = handoffMetadata("agent-2", carried);
@@ -14,3 +15,5 @@ mixed[PREDECESSOR_KEY] satisfies string;
 mixed satisfies Record<string, number | string>;
 // @ts-expect-error The predecessor adds a string even when the input only held numbers.
 mixed satisfies Record<string, number>;
+
+insertedContext("paseo-peers", "hello") satisfies string;
