@@ -1,4 +1,16 @@
-import { handoffMetadata, PREDECESSOR_KEY, predecessorOf } from "paseo-plugin-core";
+import {
+  handoffMetadata,
+  normalizeWorkspaceText,
+  PREDECESSOR_KEY,
+  planWorkspacePrefixSync,
+  planWorkspaceTopicWrite,
+  predecessorOf,
+  prefixWorkspaceTitle,
+  readWorkspaceTopic,
+  stripWorkspacePrefix,
+  WORKSPACE_PREFIX_KEY,
+  workspacePrefixOf,
+} from "paseo-plugin-core";
 import { readAwfVersion } from "paseo-plugin-core/awf";
 import { insertedContext } from "paseo-plugin-core/context";
 
@@ -19,3 +31,12 @@ mixed satisfies Record<string, number>;
 
 insertedContext("paseo-peers", "hello") satisfies string;
 readAwfVersion satisfies (root: string) => Promise<string | null>;
+
+const wsMeta = { [WORKSPACE_PREFIX_KEY]: "PBP" };
+workspacePrefixOf({ metadata: wsMeta }) satisfies string | null;
+normalizeWorkspaceText("  a  b ") satisfies string | null;
+stripWorkspacePrefix("PBP - Auth", "PBP").topic satisfies string | null;
+prefixWorkspaceTitle("Auth", "PBP") satisfies string;
+readWorkspaceTopic({ title: "PBP - Auth", metadata: wsMeta }).activePrefix satisfies string | null;
+planWorkspaceTopicWrite({ title: "PBP - Auth", metadata: wsMeta }, "Next")?.savedTitle satisfies string | undefined;
+planWorkspacePrefixSync({ title: "Auth", metadata: {} }, "PBP").nextTitle satisfies string | undefined;

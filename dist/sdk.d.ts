@@ -6,6 +6,11 @@ export type PaseoAgentUpdate = Parameters<Parameters<PaseoApi["agents"]["subscri
 export type PaseoAgent = Extract<PaseoAgentUpdate, {
     kind: "upsert";
 }>["agent"];
+export type PaseoWorkspaceHandle = ReturnType<PaseoApi["workspaces"]["ref"]>;
+export type PaseoWorkspaceUpdate = Parameters<Parameters<PaseoApi["workspaces"]["subscribe"]>[0]>[0];
+export type PaseoWorkspace = Extract<PaseoWorkspaceUpdate, {
+    kind: "upsert";
+}>["workspace"];
 export type AgentPermissionRequest = PluginHooks["agent.permission.before"]["payload"]["request"];
 export type AgentPermissionResponse = PluginHooks["agent.permission.after"]["payload"]["resolution"];
 /** Append a plugin's contribution after the caller has selected an interactive open. */

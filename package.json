@@ -1,6 +1,6 @@
 {
   "name": "paseo-plugin-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Shared contracts and utilities for Paseo plugins.",
   "license": "AGPL-3.0-only",
@@ -44,6 +44,10 @@
       "types": "./dist/sdk.d.ts",
       "default": "./dist/sdk.js"
     },
+    "./workspaces": {
+      "types": "./dist/workspaces.d.ts",
+      "default": "./dist/workspaces.js"
+    },
     "./bundle": {
       "types": "./dist/bundle.d.ts",
       "default": "./dist/bundle.js"
@@ -64,7 +68,7 @@
     "build": "tsc",
     "format": "biome check --linter-enabled=false --write",
     "test": "node --test tests/*.test.mjs",
-    "typecheck": "tsc --ignoreConfig --strict --module nodenext --target es2022 --noEmit tests/consumer.ts",
+    "typecheck": "tsc --ignoreConfig --strict --module nodenext --target es2022 --noEmit tests/consumer.ts && tsc --ignoreConfig --strict --module nodenext --target es2022 --types node --noEmit tests/consumer-server.ts",
     "check": "biome check --error-on-warnings && npm test && npm run typecheck"
   },
   "devDependencies": {

@@ -6,10 +6,10 @@ Shared foundation for the plugins in [paseo-plugins](https://github.com/hypnotox
 
 ## Use it in a plugin
 
-Choose a published commit and install its GitHub archive in the consuming plugin. Replace `COMMIT` with the full commit ID. Commit both `package.json` and `package-lock.json` so npm verifies the archive on each fresh install.
+Choose a published release tag (or commit) and install its GitHub archive in the consuming plugin. Replace `VERSION` with a tag such as `v0.2.0`. Commit both `package.json` and `package-lock.json` so npm verifies the archive's integrity hash on each fresh install.
 
 ```sh
-npm install --package-lock --ignore-scripts https://codeload.github.com/hypnotox/paseo-plugin-core/tar.gz/COMMIT
+npm install --package-lock --ignore-scripts https://codeload.github.com/hypnotox/paseo-plugin-core/tar.gz/refs/tags/VERSION
 ```
 
 For a plugin distributed through Git, include this [preparation step](https://paseo.sh/docs/plugins/publishing) in its `paseo-plugin.json`. If it already has a `build` list, put the install command before any steps that use the library.
@@ -28,11 +28,12 @@ The root and `/context` work in shared code. Keep the server SDK out of those en
 
 | Import from | Use for |
 |---|---|
-| `paseo-plugin-core` | Handoffs, `isRecord`, `errorMessage` and subscription cleanup |
+| `paseo-plugin-core` | Handoffs, workspace title/prefix contract, `isRecord`, `errorMessage` and subscription cleanup |
 | `paseo-plugin-core/context` | `insertedContext(source, body)` with a plugin-owned label and an unchanged body |
 | `paseo-plugin-core/sdk` | Server types derived from the plugin's own `@getpaseo/plugin` and `appendSessionTools` for interactive opens |
 | `paseo-plugin-core/permissions` | `ownToolApproval` for structured Paseo MCP requests and native omp questions. Choose `compatibleToolApproval` only for plugins that also support legacy provider prompts. Both take the plugin's own tool names. |
 | `paseo-plugin-core/agents` | `parentOf`, `PARENT_LABEL` and an `AgentFeed` per plugin, including background agents |
+| `paseo-plugin-core/workspaces` | `WorkspaceFeed` (paged, reconnect-safe, error-recovering), `writeWorkspaceTopic` and `syncWorkspacePrefix` |
 | `paseo-plugin-core/awf` | Server-side `readAwfVersion(root)` reads the exact project's `.awf/VERSION` renderer record without running repository code. It returns `null` for a missing record and rejects unreadable or malformed records. |
 | `paseo-plugin-core/harness` | Node hook stdin and atomic file replacement |
 | `paseo-plugin-core/codex` | Codex user hook registration and trust via the app-server. The plugin supplies its events, script identity and command matcher. |
@@ -63,9 +64,20 @@ predecessorOf({ metadata: carried }); // null
 - `handoffMetadata(id, carried)` returns a shallow copy with that key set to `id`, replacing any previous link. Pass only the fields you intend to carry over, or `{}` for none.
 - `predecessorOf(agent)` returns the stored string or `null` when the field is absent or has another type. It does not look up the agent.
 
+## Workspace prefixes
+
+[Better Projects](https://github.com/hypnotox/paseo-better-projects) prefixes titled Paseo workspaces with their project key (`<KEY> - <topic>`) and records the key in workspace metadata so changes and removals survive restarts and other plugins can work with clean topics.
+
+- `WORKSPACE_PREFIX_KEY` is the persisted workspace metadata key `paseo-better-projects.workspacePrefix`.
+- `readWorkspaceTopic(workspace)` resolves the normalized raw title, stored prefix, active prefix (cleared if a titled workspace no longer starts with `<prefix> - `), and clean topic.
+- `writeWorkspaceTopic(handle, workspace, topic)` (from `paseo-plugin-core/workspaces`) strips any redundant leading prefix, rejects empty topics, and writes `<prefix> - <topic>` in one `setTitle` call when a prefix is active.
+- `syncWorkspacePrefix(handle, workspace, desiredKey)` reconciles a workspace against a project key, writing `setTitle` before `setMetadata` so partial failures self-heal on retry and leaving untitled workspaces (`title: null`) untitled so Paseo's auto-titling still runs.
+
 ## Development
 
 Use Node.js 22.18 or newer. Run `npm install` and `npm run check`. After editing `src/`, run `npm run build` and commit the updated `dist/` alongside the source. Checks cover formatting, lint, compilation, generated files, the exported runtime API and a TypeScript consumer.
+
+To publish a release tag, bump `version` in `package.json`, build and verify `npm run check`, commit, and push an annotated `v<version>` tag. The release workflow validates the tag against `package.json`, re-runs `npm run check`, and publishes the GitHub release.
 
 Consumers can extend `paseo-plugin-core/config/tsconfig.json` and `paseo-plugin-core/config/biome-base.json` and import `paseo-plugin-core/config/vitest.json` as their test defaults. Keep file lists and project-specific rules in the consumer. The [reusable GitHub workflow](.github/workflows/plugin-ci.yml) runs `npm ci` and `npm run check`. Set `awf` for AWF repositories and `harnesses` to run `check:ci` when local validators need harness CLIs. Pin the workflow to the same commit as the package.
 
