@@ -2,6 +2,8 @@
 
 Shared TypeScript contracts and utilities for [Paseo](https://paseo.sh) plugins. This library has no runtime dependencies. Each plugin bundles the version it installs and runs independently.
 
+Shared foundation for the plugins in [paseo-plugins](https://github.com/hypnotox/paseo-plugins).
+
 ## Use it in a plugin
 
 Choose a published commit and install its GitHub archive in the consuming plugin. Replace `COMMIT` with the full commit ID. Commit both `package.json` and `package-lock.json` so npm verifies the archive on each fresh install.
