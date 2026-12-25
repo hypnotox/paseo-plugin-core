@@ -9,7 +9,7 @@ Shared foundation for the plugins in [paseo-plugins](https://github.com/hypnotox
 Choose a release tag in the consuming plugin. Commit both `package.json` and `package-lock.json` so subsequent installs use the same Git commit.
 
 ```sh
-npm install --package-lock --ignore-scripts 'git+https://github.com/hypnotox/paseo-plugin-core.git#v0.4.0'
+npm install --package-lock --ignore-scripts 'git+https://github.com/hypnotox/paseo-plugin-core.git#v0.5.0'
 ```
 
 For a plugin distributed through Git, include this [preparation step](https://paseo.sh/docs/plugins/publishing) in its `paseo-plugin.json`. If it already has a `build` list, put the install command before any steps that use the library.
@@ -37,6 +37,7 @@ The root, `/contracts/*` and `/context` work in shared code. Keep the server SDK
 | `paseo-plugin-core/agents` | `parentOf`, `PARENT_LABEL` and an `AgentFeed` per plugin, including background agents |
 | `paseo-plugin-core/workspaces` | `WorkspaceFeed` (paged, reconnect-safe, error-recovering) |
 | `paseo-plugin-core/harness` | Node hook stdin and atomic file replacement |
+| `paseo-plugin-core/launch` | [Shared provider commands](#shared-provider-commands) for Codex and Antigravity on Linux |
 | `paseo-plugin-core/codex` | Codex user hook registration and trust via the app-server. The plugin supplies its events, script identity and command matcher. |
 | `paseo-plugin-core/bundle` | Committed hook bundles and freshness checks using the caller's esbuild version |
 
@@ -45,6 +46,23 @@ The root, `/contracts/*` and `/context` work in shared code. Keep the server SDK
 `AgentFeed.start(paseo)` shares one start among callers. The default feed subscribes before listing and retries a failed start on the next call. A consumer that needs replacement snapshots supplies reset, publish and error callbacks and a page limit. It receives ordered SDK replay and can publish available entries after a later page fails. Stop each plugin's feed on disposal.
 
 Codex trust keys include group and handler positions. Removing an installer-managed hook can leave an empty group to preserve later groups' positions. If you manually combine handlers into one group, review handlers after the removed one. Removal also deletes the plugin's script, so keep custom commands independent of that file.
+
+## Shared provider commands
+
+Paseo accepts a single launch wrapper and skips Antigravity subagent observation when a wrapper is set. On Linux, cooperating plugins can instead contribute arguments to the same provider command. Each plugin can be enabled or disabled independently.
+
+Use Node.js 22.18 or newer on the daemon's `PATH`, alongside `codex` or `agy`. From a participating plugin's installed directory, select one or both providers.
+
+```bash
+node node_modules/paseo-plugin-core/dist/setup-launch.js install codex antigravity
+paseo daemon reload
+```
+
+Add `--home <daemon-directory>` to both commands for a home other than `~/.paseo`. Avoid concurrent configuration edits. Setup updates the selected command fields in `config.json` together. An existing custom command stops the whole update. Use `remove` instead of `install` and reload to restore provider defaults. The installed commands are self-contained and still start the original CLIs after the plugins are removed.
+
+In an `agent.open.before` adapter, check `usesProviderCommand(provider, config.providers[provider]?.command)` before contributing. For example, a plugin can return a new request with `env: withLaunch(request.env, pluginId, { prefix: [executable, option], order: -100 })`. Calling `withLaunch(request.env, pluginId)` withdraws just that contribution. Use lowercase kebab-case plugin IDs.
+
+Trusted adapters pass their launch settings through per-session environment variables. The launcher consumes them in ascending order (default 0, ties by environment key), prepends each `prefix`, inserts `args` immediately after the CLI name and drops variables listed in `unset` before executing. The original CLI arguments follow. Keep each argument separate. Never put credentials in the plan. This works on the first open regardless of shared worker membership and keeps account choices out of shared operations and checkpoints.
 
 ## Cross-plugin contracts
 

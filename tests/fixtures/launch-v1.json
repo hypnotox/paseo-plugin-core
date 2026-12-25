@@ -1,0 +1,17 @@
+{
+  "codex": [
+    "node",
+    "-e",
+    "// paseo-plugin-core/launch@1\nconst [binary, ...tail] = process.argv.slice(1);\nconst env = process.env;\nconst layers = Object.keys(env).filter(key => key.startsWith(\"PASEO_CORE_LAUNCH_V1_\")).sort().map(key => {\n  const part = JSON.parse(env[key]);\n  delete env[key];\n  return part;\n}).sort((a,b) => (a.order ?? 0) - (b.order ?? 0));\nconst prefix = [], args = [];\nfor (const part of layers) {\n  prefix.push(...(part.prefix ?? []));\n  args.push(...(part.args ?? []));\n  for (const key of part.unset ?? []) delete env[key];\n}\nprocess.execve(\"/usr/bin/env\", [\"env\", \"--\", ...prefix, binary, ...args, ...tail], env);",
+    "--",
+    "codex"
+  ],
+  "antigravity": [
+    "node",
+    "-e",
+    "// paseo-plugin-core/launch@1\nconst [binary, ...tail] = process.argv.slice(1);\nconst env = process.env;\nconst layers = Object.keys(env).filter(key => key.startsWith(\"PASEO_CORE_LAUNCH_V1_\")).sort().map(key => {\n  const part = JSON.parse(env[key]);\n  delete env[key];\n  return part;\n}).sort((a,b) => (a.order ?? 0) - (b.order ?? 0));\nconst prefix = [], args = [];\nfor (const part of layers) {\n  prefix.push(...(part.prefix ?? []));\n  args.push(...(part.args ?? []));\n  for (const key of part.unset ?? []) delete env[key];\n}\nprocess.execve(\"/usr/bin/env\", [\"env\", \"--\", ...prefix, binary, ...args, ...tail], env);",
+    "--",
+    "agy",
+    "acp"
+  ]
+}
