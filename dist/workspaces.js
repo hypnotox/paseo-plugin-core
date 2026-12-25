@@ -1,35 +1,4 @@
-import { planWorkspacePrefixSync, planWorkspaceTopicWrite, WORKSPACE_PREFIX_KEY, } from "./index.js";
 const PAGE_LIMIT = 200;
-/**
- * Write a clean workspace topic while preserving any active project prefix
- * recorded on the workspace. Returns null without writing if the topic is empty.
- */
-export async function writeWorkspaceTopic(handle, workspace, rawTopic) {
-    const plan = planWorkspaceTopicWrite(workspace, rawTopic);
-    if (plan === null)
-        return null;
-    await handle.setTitle(plan.savedTitle);
-    return plan;
-}
-/**
- * Reconcile a workspace's title and prefix metadata against a desired project key.
- * Writes title before metadata so a partial failure or restart self-heals on retry
- * without losing the prior prefix or double-prefixing.
- */
-export async function syncWorkspacePrefix(handle, workspace, desiredKey) {
-    const plan = planWorkspacePrefixSync(workspace, desiredKey);
-    await applyWorkspacePrefixPlan(handle, plan);
-    return plan;
-}
-/** Apply a validated plan in the Paseo session that owns the write. */
-export async function applyWorkspacePrefixPlan(handle, plan) {
-    if (plan.nextTitle !== undefined) {
-        await handle.setTitle(plan.nextTitle);
-    }
-    if (plan.nextMetadata !== undefined) {
-        await handle.setMetadata({ [WORKSPACE_PREFIX_KEY]: plan.nextMetadata });
-    }
-}
 /**
  * One live workspace subscription per plugin with paged startup seeding,
  * reconnect snapshot resync, and error recovery.

@@ -2,24 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   normalizeWorkspaceText,
-  planWorkspacePrefixSync,
-  planWorkspaceTopicWrite,
-  prefixWorkspaceTitle,
   readWorkspaceTopic,
   stripWorkspacePrefix,
   WORKSPACE_PREFIX_KEY,
   workspacePrefixOf,
-} from "paseo-plugin-core";
-import { applyWorkspacePrefixPlan, syncWorkspacePrefix, WorkspaceFeed, writeWorkspaceTopic } from "paseo-plugin-core/workspaces";
-
-test("apply a worker's prefix plan in title-before-metadata order", async () => {
-  const writes = [];
-  await applyWorkspacePrefixPlan(
-    { setTitle: async (title) => writes.push(title), setMetadata: async (metadata) => writes.push(metadata) },
-    { nextTitle: "Project", nextMetadata: null },
-  );
-  assert.deepEqual(writes, ["Project", { [WORKSPACE_PREFIX_KEY]: null }]);
-});
+} from "paseo-plugin-core/contracts/better-projects";
+import { WorkspaceFeed } from "paseo-plugin-core/workspaces";
 
 const page = (items, nextCursor = null) => ({
   entries: items,
@@ -60,13 +48,6 @@ test("strips at most one exact-case prefix and catches bare separators", () => {
   assert.deepEqual(stripWorkspacePrefix("Fix auth", "PBP"), { topic: "Fix auth", stripped: false });
 });
 
-test("prefixWorkspaceTitle applies a normalized prefix idempotently", () => {
-  assert.equal(prefixWorkspaceTitle("Fix auth", "PBP"), "PBP - Fix auth");
-  assert.equal(prefixWorkspaceTitle("PBP - Fix auth", "PBP"), "PBP - Fix auth");
-  assert.equal(prefixWorkspaceTitle("  Fix   auth ", " PBP "), "PBP - Fix auth");
-  assert.equal(prefixWorkspaceTitle("Fix auth", "   "), "Fix auth");
-});
-
 test("readWorkspaceTopic exposes clean topics and drops inactive prefixes after uninstall", () => {
   assert.deepEqual(readWorkspaceTopic({ title: "PBP - Fix auth", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }), {
     rawTitle: "PBP - Fix auth",
@@ -98,129 +79,6 @@ test("readWorkspaceTopic exposes clean topics and drops inactive prefixes after 
     activePrefix: null,
     topic: "PBP -",
   });
-});
-
-test("planWorkspacePrefixSync handles untitled, adoption, key change, clear, and degenerate titles", () => {
-  // Untitled: never sets title, only syncs metadata.
-  assert.deepEqual(planWorkspacePrefixSync({ title: null, metadata: {} }, "PBP"), { nextMetadata: "PBP" });
-  assert.deepEqual(planWorkspacePrefixSync({ title: null, metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, "PBP"), {});
-  assert.deepEqual(planWorkspacePrefixSync({ title: null, metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, null), { nextMetadata: null });
-  assert.deepEqual(planWorkspacePrefixSync({ title: null, metadata: {} }, null), {});
-
-  // First key applied to plain title, and adoption of already-prefixed title.
-  assert.deepEqual(planWorkspacePrefixSync({ title: "Fix auth", metadata: {} }, "PBP"), {
-    nextTitle: "PBP - Fix auth",
-    nextMetadata: "PBP",
-  });
-  assert.deepEqual(planWorkspacePrefixSync({ title: "PBP - Fix auth", metadata: {} }, "PBP"), {
-    nextMetadata: "PBP",
-  });
-
-  // Key changed OLD -> NEW strips OLD once and applies NEW.
-  assert.deepEqual(planWorkspacePrefixSync({ title: "PBP - Fix auth", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, "BP"), {
-    nextTitle: "BP - Fix auth",
-    nextMetadata: "BP",
-  });
-
-  // Key cleared removes OLD prefix and clears metadata.
-  assert.deepEqual(planWorkspacePrefixSync({ title: "PBP - Fix auth", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, ""), {
-    nextTitle: "Fix auth",
-    nextMetadata: null,
-  });
-
-  // Degenerate title matching bare separator is neither doubled nor stripped to empty.
-  assert.deepEqual(planWorkspacePrefixSync({ title: "PBP - ", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, "PBP"), {});
-  assert.deepEqual(planWorkspacePrefixSync({ title: "PBP - ", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, null), {
-    nextMetadata: null,
-  });
-});
-
-test("syncWorkspacePrefix writes title before metadata and self-heals after a mid-flight failure", async () => {
-  const calls = [];
-  const state = { title: "PBP - Fix auth", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } };
-  let failMetadata = true;
-  const handle = {
-    async setTitle(title) {
-      calls.push(["title", title]);
-      state.title = title;
-    },
-    async setMetadata(patch) {
-      calls.push(["meta", patch]);
-      if (failMetadata) {
-        failMetadata = false;
-        throw new Error("metadata write failed");
-      }
-      state.metadata = { ...state.metadata, ...patch };
-    },
-  };
-
-  await assert.rejects(() => syncWorkspacePrefix(handle, state, "BP"), /metadata write failed/);
-  assert.deepEqual(calls, [
-    ["title", "BP - Fix auth"],
-    ["meta", { [WORKSPACE_PREFIX_KEY]: "BP" }],
-  ]);
-  // Retry sees title already updated to "BP - Fix auth", does not double-prefix, and finishes metadata.
-  calls.length = 0;
-  const plan = await syncWorkspacePrefix(handle, state, "BP");
-  assert.deepEqual(plan, { nextMetadata: "BP" });
-  assert.deepEqual(calls, [["meta", { [WORKSPACE_PREFIX_KEY]: "BP" }]]);
-  assert.equal(state.title, "BP - Fix auth");
-});
-
-test("writeWorkspaceTopic writes one-shot prefixed titles, strips duplicates, and rejects empty topics", async () => {
-  const written = [];
-  const handle = {
-    async setTitle(title) {
-      written.push(title);
-    },
-  };
-  const prefixedWs = { title: "PBP - Old", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } };
-
-  assert.deepEqual(await writeWorkspaceTopic(handle, prefixedWs, "Fix auth"), {
-    topic: "Fix auth",
-    savedTitle: "PBP - Fix auth",
-    prefix: "PBP",
-  });
-  assert.deepEqual(await writeWorkspaceTopic(handle, prefixedWs, "PBP - Fix auth"), {
-    topic: "Fix auth",
-    savedTitle: "PBP - Fix auth",
-    prefix: "PBP",
-  });
-  // Round-trip holds even when the topic itself starts with `<KEY> - ` or `<KEY> -`.
-  const nested = await writeWorkspaceTopic(handle, prefixedWs, "PBP - PBP - Fix auth");
-  assert.deepEqual(nested, {
-    topic: "PBP - Fix auth",
-    savedTitle: "PBP - PBP - Fix auth",
-    prefix: "PBP",
-  });
-  assert.equal(readWorkspaceTopic({ title: nested.savedTitle, metadata: prefixedWs.metadata }).topic, "PBP - Fix auth");
-
-  const bareTopic = planWorkspaceTopicWrite(prefixedWs, "PBP - PBP -");
-  assert.deepEqual(bareTopic, {
-    topic: "PBP -",
-    savedTitle: "PBP - PBP -",
-    prefix: "PBP",
-  });
-  assert.equal(readWorkspaceTopic({ title: bareTopic.savedTitle, metadata: prefixedWs.metadata }).topic, "PBP -");
-
-  assert.equal(await writeWorkspaceTopic(handle, prefixedWs, "PBP - "), null);
-  assert.equal(await writeWorkspaceTopic(handle, prefixedWs, "   "), null);
-
-  // Untitled tagged workspace still writes prefixed title on first topic set.
-  assert.deepEqual(await writeWorkspaceTopic(handle, { title: null, metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, "First"), {
-    topic: "First",
-    savedTitle: "PBP - First",
-    prefix: "PBP",
-  });
-
-  // Post-uninstall workspace whose prefix was removed in Paseo writes plain topic.
-  assert.deepEqual(await writeWorkspaceTopic(handle, { title: "Plain", metadata: { [WORKSPACE_PREFIX_KEY]: "PBP" } }, "Next"), {
-    topic: "Next",
-    savedTitle: "Next",
-    prefix: null,
-  });
-
-  assert.deepEqual(written, ["PBP - Fix auth", "PBP - Fix auth", "PBP - PBP - Fix auth", "PBP - First", "Next"]);
 });
 
 test("WorkspaceFeed streams live updates, resyncs on reconnect, and recovers after subscription error", async () => {

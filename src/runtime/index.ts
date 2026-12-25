@@ -11,6 +11,27 @@ export interface Adapter {
   invoke(paseo: Daemon, operation: string, input: Json, signal?: AbortSignal): Promise<Json>;
 }
 
+/** JSON message format shared by an operation's owner and its callers. */
+export interface OperationContract<Input extends Json, Output extends Json> {
+  readonly name: string;
+  isInput(value: unknown): value is Input;
+  isResult(value: unknown): value is Output;
+}
+
+/** Invoke the adapter's own operation and check both boundaries across independently pinned versions. */
+export async function invokeOperation<Input extends Json, Output extends Json>(
+  adapter: Pick<Adapter, "invoke">,
+  paseo: Daemon,
+  contract: OperationContract<Input, Output>,
+  input: NoInfer<Input>,
+  signal?: AbortSignal,
+): Promise<Output> {
+  if (!contract.isInput(input)) throw new Error(`Invalid input for ${contract.name}`);
+  const result = await adapter.invoke(paseo, contract.name, input, signal);
+  if (!contract.isResult(result)) throw new Error(`Invalid result for ${contract.name}`);
+  return result;
+}
+
 /** Register Paseo contributions synchronously; connect on the first hook, RPC or tool call. */
 export function createAdapter(
   options: Options,

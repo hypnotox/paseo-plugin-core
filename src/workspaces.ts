@@ -1,60 +1,8 @@
-import {
-  planWorkspacePrefixSync,
-  planWorkspaceTopicWrite,
-  WORKSPACE_PREFIX_KEY,
-  type WorkspaceLike,
-  type WorkspacePrefixPlan,
-  type WorkspaceTopicWritePlan,
-} from "./index.js";
-import type { PaseoApi, PaseoWorkspaceHandle, PaseoWorkspaceUpdate } from "./sdk.js";
+import type { PaseoApi, PaseoWorkspaceUpdate } from "./sdk.js";
 
 type Listener = (update: PaseoWorkspaceUpdate) => void;
 type Page = Awaited<ReturnType<PaseoApi["workspaces"]["list"]>>;
 const PAGE_LIMIT = 200;
-
-export type WorkspaceTopicWriteResult = WorkspaceTopicWritePlan;
-export type WorkspaceTitleHandle = Pick<PaseoWorkspaceHandle, "setTitle">;
-export type WorkspacePrefixHandle = Pick<PaseoWorkspaceHandle, "setTitle" | "setMetadata">;
-
-/**
- * Write a clean workspace topic while preserving any active project prefix
- * recorded on the workspace. Returns null without writing if the topic is empty.
- */
-export async function writeWorkspaceTopic(
-  handle: WorkspaceTitleHandle,
-  workspace: WorkspaceLike,
-  rawTopic: string,
-): Promise<WorkspaceTopicWriteResult | null> {
-  const plan = planWorkspaceTopicWrite(workspace, rawTopic);
-  if (plan === null) return null;
-  await handle.setTitle(plan.savedTitle);
-  return plan;
-}
-
-/**
- * Reconcile a workspace's title and prefix metadata against a desired project key.
- * Writes title before metadata so a partial failure or restart self-heals on retry
- * without losing the prior prefix or double-prefixing.
- */
-export async function syncWorkspacePrefix(
-  handle: WorkspacePrefixHandle,
-  workspace: WorkspaceLike,
-  desiredKey: string | null | undefined,
-): Promise<WorkspacePrefixPlan> {
-  const plan = planWorkspacePrefixSync(workspace, desiredKey);
-  await applyWorkspacePrefixPlan(handle, plan);
-  return plan;
-}
-
-/** Apply a validated plan in the Paseo session that owns the write. */
-export async function applyWorkspacePrefixPlan(handle: WorkspacePrefixHandle, plan: WorkspacePrefixPlan): Promise<void> {
-  if (plan.nextTitle !== undefined) {
-    await handle.setTitle(plan.nextTitle);
-  }
-  if (plan.nextMetadata !== undefined) {
-    await handle.setMetadata({ [WORKSPACE_PREFIX_KEY]: plan.nextMetadata });
-  }
-}
 
 export interface WorkspaceFeedOptions {
   /** Called before replaying a replacement snapshot on startup or reconnect. */

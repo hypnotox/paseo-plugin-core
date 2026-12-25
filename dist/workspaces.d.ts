@@ -1,22 +1,5 @@
-import { type WorkspaceLike, type WorkspacePrefixPlan, type WorkspaceTopicWritePlan } from "./index.js";
-import type { PaseoApi, PaseoWorkspaceHandle, PaseoWorkspaceUpdate } from "./sdk.js";
+import type { PaseoApi, PaseoWorkspaceUpdate } from "./sdk.js";
 type Listener = (update: PaseoWorkspaceUpdate) => void;
-export type WorkspaceTopicWriteResult = WorkspaceTopicWritePlan;
-export type WorkspaceTitleHandle = Pick<PaseoWorkspaceHandle, "setTitle">;
-export type WorkspacePrefixHandle = Pick<PaseoWorkspaceHandle, "setTitle" | "setMetadata">;
-/**
- * Write a clean workspace topic while preserving any active project prefix
- * recorded on the workspace. Returns null without writing if the topic is empty.
- */
-export declare function writeWorkspaceTopic(handle: WorkspaceTitleHandle, workspace: WorkspaceLike, rawTopic: string): Promise<WorkspaceTopicWriteResult | null>;
-/**
- * Reconcile a workspace's title and prefix metadata against a desired project key.
- * Writes title before metadata so a partial failure or restart self-heals on retry
- * without losing the prior prefix or double-prefixing.
- */
-export declare function syncWorkspacePrefix(handle: WorkspacePrefixHandle, workspace: WorkspaceLike, desiredKey: string | null | undefined): Promise<WorkspacePrefixPlan>;
-/** Apply a validated plan in the Paseo session that owns the write. */
-export declare function applyWorkspacePrefixPlan(handle: WorkspacePrefixHandle, plan: WorkspacePrefixPlan): Promise<void>;
 export interface WorkspaceFeedOptions {
     /** Called before replaying a replacement snapshot on startup or reconnect. */
     readonly reset?: () => void;

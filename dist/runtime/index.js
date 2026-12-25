@@ -1,5 +1,14 @@
 import { bounded, connectRuntime } from "./runtime.js";
 export { connectRuntime } from "./runtime.js";
+/** Invoke the adapter's own operation and check both boundaries across independently pinned versions. */
+export async function invokeOperation(adapter, paseo, contract, input, signal) {
+    if (!contract.isInput(input))
+        throw new Error(`Invalid input for ${contract.name}`);
+    const result = await adapter.invoke(paseo, contract.name, input, signal);
+    if (!contract.isResult(result))
+        throw new Error(`Invalid result for ${contract.name}`);
+    return result;
+}
 /** Register Paseo contributions synchronously; connect on the first hook, RPC or tool call. */
 export function createAdapter(options, register) {
     return (server) => {

@@ -9,7 +9,7 @@ Shared foundation for the plugins in [paseo-plugins](https://github.com/hypnotox
 Choose a release tag in the consuming plugin. Commit both `package.json` and `package-lock.json` so subsequent installs use the same Git commit.
 
 ```sh
-npm install --package-lock --ignore-scripts 'git+https://github.com/hypnotox/paseo-plugin-core.git#v0.3.0'
+npm install --package-lock --ignore-scripts 'git+https://github.com/hypnotox/paseo-plugin-core.git#v0.4.0'
 ```
 
 For a plugin distributed through Git, include this [preparation step](https://paseo.sh/docs/plugins/publishing) in its `paseo-plugin.json`. If it already has a `build` list, put the install command before any steps that use the library.
@@ -24,19 +24,18 @@ Paseo runs the commands on the daemon host during Git installation and updates. 
 
 ## Choosing an import
 
-The root and `/context` work in shared code. Keep the server SDK out of those entry points, including type-only imports. Paseo 0.22.4 checks declarations while compiling the shared bundle.
+The root, `/contracts/*` and `/context` work in shared code. Keep the server SDK out of those entry points, including type-only imports. Paseo 0.22.4 checks declarations while compiling the shared bundle.
 
 | Import from | Use for |
 |---|---|
-| `paseo-plugin-core` | Handoffs, workspace title/prefix contract, `isRecord`, `errorMessage` and subscription cleanup |
+| `paseo-plugin-core` | `isRecord`, `errorMessage` and subscription cleanup |
 | `paseo-plugin-core/context` | `insertedContext(source, body)` with a plugin-owned label and an unchanged body |
 | `paseo-plugin-core/sdk` | Server types derived from the plugin's own `@getpaseo/plugin` and `appendSessionTools` for interactive opens |
 | `paseo-plugin-core/runtime` | Server entry adapter and connections to the [elected worker](runtime.md) |
 | `paseo-plugin-core/runtime/modules` | Worker feature types, operation hooks, services and the in-memory registry |
 | `paseo-plugin-core/permissions` | `ownToolApproval` for structured Paseo MCP requests and native omp questions. Choose `compatibleToolApproval` only for plugins that also support legacy provider prompts. Both take the plugin's own tool names. |
 | `paseo-plugin-core/agents` | `parentOf`, `PARENT_LABEL` and an `AgentFeed` per plugin, including background agents |
-| `paseo-plugin-core/workspaces` | `WorkspaceFeed` (paged, reconnect-safe, error-recovering), `writeWorkspaceTopic` and `syncWorkspacePrefix` |
-| `paseo-plugin-core/awf` | Server-side `readAwfVersion(root)` reads the exact project's `.awf/VERSION` renderer record without running repository code. It returns `null` for a missing record and rejects unreadable or malformed records. |
+| `paseo-plugin-core/workspaces` | `WorkspaceFeed` (paged, reconnect-safe, error-recovering) |
 | `paseo-plugin-core/harness` | Node hook stdin and atomic file replacement |
 | `paseo-plugin-core/codex` | Codex user hook registration and trust via the app-server. The plugin supplies its events, script identity and command matcher. |
 | `paseo-plugin-core/bundle` | Committed hook bundles and freshness checks using the caller's esbuild version |
@@ -47,33 +46,36 @@ The root and `/context` work in shared code. Keep the server SDK out of those en
 
 Codex trust keys include group and handler positions. Removing an installer-managed hook can leave an empty group to preserve later groups' positions. If you manually combine handlers into one group, review handlers after the removed one. Removal also deletes the plugin's script, so keep custom commands independent of that file.
 
-## Continuity handoffs
+## Cross-plugin contracts
 
-[Paseo Continuity](https://github.com/hypnotox/paseo-continuity) records the previous agent's ID on the successor. A plugin that follows handoffs can read the immediate predecessor even if it missed the creation event.
+Import public names, data shapes and readers from `paseo-plugin-core/contracts/<plugin>`. These entry points work in shared, client and server bundles. The runtime has no built-in list of plugins. Importing a contract does not install its provider or register handlers.
+
+| Contract | Shared interface | Implemented by the plugin |
+|---|---|---|
+| `awf` | `AWF.version`, `AWF.counts`, `AWF.update` and the per-host `awfVersionsDirectory()` | AWF reads project files, checks releases and registers its version loader in the app. |
+| `better-projects` | `PLAN_WORKSPACE_PREFIX`, prefix format readers, `PROJECT_TREE_KEY` and `readTree` | Better Projects publishes the tree, reconciles keys and guards title changes. |
+| `workspace-titles` | `SET_WORKSPACE_TITLE` with a topic and nullable prefix as input and a saved title as output | Workspace Titles composes the title and checks the current workspace before saving it. |
+| `continuity` | `PREDECESSOR_KEY` and `predecessorOf(agent)` | Continuity selects carried metadata and records the immediate predecessor on the successor. |
+
+The persisted keys `paseo-continuity.predecessor` and `paseo-better-projects.workspacePrefix` remain readable when their writers are offline. `readWorkspaceTopic(workspace)` reports the clean topic and active prefix. A manual rename that removes the prefix makes the stored key inactive on that titled workspace.
+
+### Migrating from 0.3
+
+Move imports of the metadata and workspace readers from the root to the contract paths above. The root keeps generic utilities. The old `/awf` reader, handoff writer, prefix planners and workspace write helpers moved out of the library. Use AWF's optional loader for project versions. The owning plugins handle mutations.
+
+Owners register operations under the descriptor's `.name` and validate messages with `.isInput`. Call `invokeOperation` from the owner's adapter to check the input and result at runtime, even when plugins have installed different core versions.
 
 ```ts
-import { handoffMetadata, predecessorOf } from "paseo-plugin-core";
+import { SET_WORKSPACE_TITLE } from "paseo-plugin-core/contracts/workspace-titles";
+import { invokeOperation } from "paseo-plugin-core/runtime";
 
-const carried = { codexAccount: "2" };
-const successor = { metadata: handoffMetadata("agent-1", carried) };
-
-predecessorOf(successor); // "agent-1"
-successor.metadata.codexAccount; // "2"
-predecessorOf({ metadata: carried }); // null
+// Inside the Workspace Titles adapter
+const title = await invokeOperation(adapter, paseo, SET_WORKSPACE_TITLE, {
+  topic: "Design", prefix: "PP"
+});
 ```
 
-- `PREDECESSOR_KEY` is the persisted key `paseo-continuity.predecessor`.
-- `handoffMetadata(id, carried)` returns a shallow copy with that key set to `id`, replacing any previous link. Pass only the fields you intend to carry over, or `{}` for none.
-- `predecessorOf(agent)` returns the stored string or `null` when the field is absent or has another type. It does not look up the agent.
-
-## Workspace prefixes
-
-[Better Projects](https://github.com/hypnotox/paseo-better-projects) prefixes titled Paseo workspaces with their project key (`<KEY> - <topic>`) and records the key in workspace metadata so changes and removals survive restarts and other plugins can work with clean topics.
-
-- `WORKSPACE_PREFIX_KEY` is the persisted workspace metadata key `paseo-better-projects.workspacePrefix`.
-- `readWorkspaceTopic(workspace)` resolves the normalized raw title, stored prefix, active prefix (cleared if a titled workspace no longer starts with `<prefix> - `), and clean topic.
-- `writeWorkspaceTopic(handle, workspace, topic)` (from `paseo-plugin-core/workspaces`) strips any redundant leading prefix, rejects empty topics, and writes `<prefix> - <topic>` in one `setTitle` call when a prefix is active.
-- `syncWorkspacePrefix(handle, workspace, desiredKey)` reconciles a workspace against a project key, writing `setTitle` before `setMetadata` so partial failures self-heal on retry and leaving untitled workspaces (`title: null`) untitled so Paseo's auto-titling still runs.
+A peer can register a hook under the same name. The owner still decides when to write the returned title. See [runtime registration and dispatch](runtime.md) for private operations and services.
 
 ## Development
 

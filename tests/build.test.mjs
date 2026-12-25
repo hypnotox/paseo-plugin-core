@@ -26,7 +26,11 @@ test("the JavaScript and declarations shipped to Git consumers match the TypeScr
 
 test("Paseo shared entry points keep server modules out of JavaScript and type declarations", async () => {
   const { build } = await import("esbuild");
-  for (const module of ["paseo-plugin-core", "paseo-plugin-core/context"]) {
+  for (const module of [
+    "paseo-plugin-core",
+    "paseo-plugin-core/context",
+    ...["awf", "better-projects", "continuity", "workspace-titles"].map((name) => `paseo-plugin-core/contracts/${name}`),
+  ]) {
     const file = fileURLToPath(import.meta.resolve(module));
     // Paseo also checks type-only imports when it follows shared code.
     for (const entry of [file, file.replace(/\.js$/, ".d.ts")]) {
