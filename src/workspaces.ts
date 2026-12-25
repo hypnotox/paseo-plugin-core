@@ -42,13 +42,18 @@ export async function syncWorkspacePrefix(
   desiredKey: string | null | undefined,
 ): Promise<WorkspacePrefixPlan> {
   const plan = planWorkspacePrefixSync(workspace, desiredKey);
+  await applyWorkspacePrefixPlan(handle, plan);
+  return plan;
+}
+
+/** Apply a validated plan in the Paseo session that owns the write. */
+export async function applyWorkspacePrefixPlan(handle: WorkspacePrefixHandle, plan: WorkspacePrefixPlan): Promise<void> {
   if (plan.nextTitle !== undefined) {
     await handle.setTitle(plan.nextTitle);
   }
   if (plan.nextMetadata !== undefined) {
     await handle.setMetadata({ [WORKSPACE_PREFIX_KEY]: plan.nextMetadata });
   }
-  return plan;
 }
 
 export interface WorkspaceFeedOptions {

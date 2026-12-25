@@ -15,6 +15,8 @@ export declare function writeWorkspaceTopic(handle: WorkspaceTitleHandle, worksp
  * without losing the prior prefix or double-prefixing.
  */
 export declare function syncWorkspacePrefix(handle: WorkspacePrefixHandle, workspace: WorkspaceLike, desiredKey: string | null | undefined): Promise<WorkspacePrefixPlan>;
+/** Apply a validated plan in the Paseo session that owns the write. */
+export declare function applyWorkspacePrefixPlan(handle: WorkspacePrefixHandle, plan: WorkspacePrefixPlan): Promise<void>;
 export interface WorkspaceFeedOptions {
     /** Called before replaying a replacement snapshot on startup or reconnect. */
     readonly reset?: () => void;

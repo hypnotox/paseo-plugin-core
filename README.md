@@ -1,15 +1,15 @@
 # paseo-plugin-core
 
-Shared TypeScript contracts and utilities for [Paseo](https://paseo.sh) plugins. This library has no runtime dependencies. Each plugin bundles the version it installs and runs independently.
+TypeScript utilities and an optional shared server runtime for [Paseo](https://paseo.sh) plugins. Each plugin can run alone. Participating plugins elect one of their bundled copies of core to run their backend modules together. There is no separate install or background service.
 
 Shared foundation for the plugins in [paseo-plugins](https://github.com/hypnotox/paseo-plugins).
 
 ## Use it in a plugin
 
-Choose a published release tag (or commit) and install its GitHub archive in the consuming plugin. Replace `VERSION` with a tag such as `v0.2.0`. Commit both `package.json` and `package-lock.json` so npm verifies the archive's integrity hash on each fresh install.
+Choose a release tag in the consuming plugin. Commit both `package.json` and `package-lock.json` so subsequent installs use the same Git commit.
 
 ```sh
-npm install --package-lock --ignore-scripts https://codeload.github.com/hypnotox/paseo-plugin-core/tar.gz/refs/tags/VERSION
+npm install --package-lock --ignore-scripts 'git+https://github.com/hypnotox/paseo-plugin-core.git#v0.3.0'
 ```
 
 For a plugin distributed through Git, include this [preparation step](https://paseo.sh/docs/plugins/publishing) in its `paseo-plugin.json`. If it already has a `build` list, put the install command before any steps that use the library.
@@ -31,6 +31,8 @@ The root and `/context` work in shared code. Keep the server SDK out of those en
 | `paseo-plugin-core` | Handoffs, workspace title/prefix contract, `isRecord`, `errorMessage` and subscription cleanup |
 | `paseo-plugin-core/context` | `insertedContext(source, body)` with a plugin-owned label and an unchanged body |
 | `paseo-plugin-core/sdk` | Server types derived from the plugin's own `@getpaseo/plugin` and `appendSessionTools` for interactive opens |
+| `paseo-plugin-core/runtime` | Server entry adapter and connections to the [elected worker](runtime.md) |
+| `paseo-plugin-core/runtime/modules` | Worker feature types, operation hooks, services and the in-memory registry |
 | `paseo-plugin-core/permissions` | `ownToolApproval` for structured Paseo MCP requests and native omp questions. Choose `compatibleToolApproval` only for plugins that also support legacy provider prompts. Both take the plugin's own tool names. |
 | `paseo-plugin-core/agents` | `parentOf`, `PARENT_LABEL` and an `AgentFeed` per plugin, including background agents |
 | `paseo-plugin-core/workspaces` | `WorkspaceFeed` (paged, reconnect-safe, error-recovering), `writeWorkspaceTopic` and `syncWorkspacePrefix` |

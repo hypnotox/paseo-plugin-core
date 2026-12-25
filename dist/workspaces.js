@@ -18,13 +18,17 @@ export async function writeWorkspaceTopic(handle, workspace, rawTopic) {
  */
 export async function syncWorkspacePrefix(handle, workspace, desiredKey) {
     const plan = planWorkspacePrefixSync(workspace, desiredKey);
+    await applyWorkspacePrefixPlan(handle, plan);
+    return plan;
+}
+/** Apply a validated plan in the Paseo session that owns the write. */
+export async function applyWorkspacePrefixPlan(handle, plan) {
     if (plan.nextTitle !== undefined) {
         await handle.setTitle(plan.nextTitle);
     }
     if (plan.nextMetadata !== undefined) {
         await handle.setMetadata({ [WORKSPACE_PREFIX_KEY]: plan.nextMetadata });
     }
-    return plan;
 }
 /**
  * One live workspace subscription per plugin with paged startup seeding,

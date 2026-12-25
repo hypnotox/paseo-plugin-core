@@ -10,7 +10,16 @@ import {
   WORKSPACE_PREFIX_KEY,
   workspacePrefixOf,
 } from "paseo-plugin-core";
-import { syncWorkspacePrefix, WorkspaceFeed, writeWorkspaceTopic } from "paseo-plugin-core/workspaces";
+import { applyWorkspacePrefixPlan, syncWorkspacePrefix, WorkspaceFeed, writeWorkspaceTopic } from "paseo-plugin-core/workspaces";
+
+test("apply a worker's prefix plan in title-before-metadata order", async () => {
+  const writes = [];
+  await applyWorkspacePrefixPlan(
+    { setTitle: async (title) => writes.push(title), setMetadata: async (metadata) => writes.push(metadata) },
+    { nextTitle: "Project", nextMetadata: null },
+  );
+  assert.deepEqual(writes, ["Project", { [WORKSPACE_PREFIX_KEY]: null }]);
+});
 
 const page = (items, nextCursor = null) => ({
   entries: items,
